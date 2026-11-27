@@ -12,6 +12,10 @@ import (
 
 func defaultFilesRoot() string { return "" }
 
+// A regular file can be replaced by a FIFO between reading the directory
+// and opening it. Nonblocking opens keep a search from hanging on that FIFO.
+const fsSearchOpenFlags = os.O_RDONLY | syscall.O_NONBLOCK | syscall.O_NOFOLLOW
+
 var ownerNames sync.Map // uid -> name
 
 // fileOwner names the owning user, falling back to the numeric uid.

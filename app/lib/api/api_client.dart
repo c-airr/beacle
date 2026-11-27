@@ -418,6 +418,11 @@ class ApiClient {
       FsListing.fromJson(await get(
           _a(vpsId, 'fs/dir?path=${Uri.encodeQueryComponent(path)}${hidden ? '&hidden=1' : ''}')));
 
+  Future<FsSearchResult> fsSearch(String vpsId, String path, String query, {bool hidden = false}) async {
+    final params = Uri(queryParameters: {'path': path, 'q': query, if (hidden) 'hidden': '1'}).query;
+    return FsSearchResult.fromJson(await get(_a(vpsId, 'fs/search?$params')));
+  }
+
   Future<FsChunk> fsRead(String vpsId, String path, {int offset = 0, int limit = 1 << 20}) async =>
       FsChunk.fromJson(await _req('GET',
           _a(vpsId, 'fs/read?path=${Uri.encodeQueryComponent(path)}&offset=$offset&limit=$limit'),

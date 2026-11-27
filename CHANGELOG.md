@@ -2,6 +2,14 @@
 
 ## 2.2.8 — unreleased
 
+### Added
+
+- **Search inside files** — in Files, type a phrase and press Enter or click
+  the magnifying glass. The agent searches the current folder and its
+  subfolders for text, and each result opens the matching line in the editor.
+  Searches skip binary files and files larger than 2 MiB. Update the agent
+  on the server to use this feature.
+
 ### Changed
 
 - **Marketplace has its own tab** — it moved out of Settings → Plugins into

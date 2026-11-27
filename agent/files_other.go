@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 )
 
+const fsSearchOpenFlags = os.O_RDONLY
+
 // defaultFilesRoot gives the dev agent a sandbox that stands in for "/",
 // seeded with a few files so the explorer has something to show.
 func defaultFilesRoot() string {

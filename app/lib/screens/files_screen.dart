@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../user_config.dart';
 import '../widgets/common.dart';
 import '../widgets/file_editor.dart';
+import '../widgets/file_search_dialog.dart';
 import '../widgets/upload_dialog.dart';
 
 /// Upload chunk size. Base64 inflates it by a third and the whole thing rides
@@ -332,6 +333,20 @@ class _FilesScreenState extends State<FilesScreen> {
     if (await showFileEditor(context, vpsId: vpsId, path: e.path)) await _reload();
   }
 
+  Future<void> _searchContents(String vpsId, String dir) async {
+    context.read<AppState>().bumpActivity();
+    final match = await showDialog<FsSearchMatch>(
+      context: context,
+      builder: (_) => FileSearchDialog(
+        api: _api, vpsId: vpsId, path: dir, initialQuery: filter, hidden: showHidden,
+      ),
+    );
+    if (!mounted || match == null) return;
+    if (await showFileEditor(context, vpsId: vpsId, path: match.path, line: match.line) && mounted) {
+      await _reload();
+    }
+  }
+
   Future<void> _download(String vpsId, FsEntry e) async {
     if (transfer != null) return;
     final String? dest;
@@ -474,9 +489,11 @@ class _FilesScreenState extends State<FilesScreen> {
     final online = vps.online && !state.isReportStale(vps);
     final l = _listingVps == vps.id ? listing : null;
     final dir = l?.path ?? '/';
+    final nameFilter = filter.toLowerCase();
     final shown = (l?.entries ?? const <FsEntry>[])
-        .where((e) => filter.isEmpty || e.name.toLowerCase().contains(filter))
+        .where((e) => nameFilter.isEmpty || e.name.toLowerCase().contains(nameFilter))
         .toList();
+    final searchContents = online && l != null && !loading ? () => _searchContents(vps.id, dir) : null;
 
     return Column(
       children: [
@@ -512,8 +529,15 @@ class _FilesScreenState extends State<FilesScreen> {
                 width: 180,
                 child: TextField(
                   decoration: InputDecoration(
-                      hintText: context.l.t('fsFilterHint'), prefixIcon: const Icon(Icons.search, size: 16)),
-                  onChanged: (v) => setState(() => filter = v.toLowerCase()),
+                    hintText: context.l.t('fsFilterHint'),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.search, size: 16),
+                      tooltip: context.l.t('fsSearchContents'),
+                      onPressed: searchContents,
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => filter = v),
+                  onSubmitted: (_) => searchContents?.call(),
                 ),
               ),
               const SizedBox(width: 8),

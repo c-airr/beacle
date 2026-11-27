@@ -14,13 +14,14 @@ import 'common.dart';
 const fsEditorMaxBytes = 2 << 20;
 
 /// Opens a remote text file for editing. [create] starts an empty new file
-/// instead of loading one. Returns true when something was saved.
+/// instead of loading one. [line] places the caret on a one-based line.
+/// Returns true when something was saved.
 Future<bool> showFileEditor(BuildContext context,
-    {required String vpsId, required String path, bool create = false}) async {
+    {required String vpsId, required String path, bool create = false, int? line}) async {
   final saved = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _FileEditor(vpsId: vpsId, path: path, create: create),
+    builder: (_) => _FileEditor(vpsId: vpsId, path: path, create: create, line: line),
   );
   return saved == true;
 }
@@ -49,7 +50,8 @@ Future<(List<int>?, String)> readRemoteText(ApiClient api, String vpsId, String 
 class _FileEditor extends StatefulWidget {
   final String vpsId, path;
   final bool create;
-  const _FileEditor({required this.vpsId, required this.path, required this.create});
+  final int? line;
+  const _FileEditor({required this.vpsId, required this.path, required this.create, this.line});
 
   @override
   State<_FileEditor> createState() => _FileEditorState();
@@ -99,10 +101,22 @@ class _FileEditorState extends State<_FileEditor> {
         return;
       }
       final text = utf8.decode(bytes, allowMalformed: true);
+      final line = widget.line;
+      var offset = 0;
+      if (line != null) {
+        for (var i = 1; i < line; i++) {
+          final newline = text.indexOf('\n', offset);
+          if (newline == -1) break;
+          offset = newline + 1;
+        }
+      }
       setState(() {
         _version = version;
         _loaded = text;
-        _text.text = text;
+        _text.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: line == null ? -1 : offset),
+        );
         _loading = false;
       });
       _focus.requestFocus();

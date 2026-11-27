@@ -645,6 +645,11 @@ func (s *APIServer) Routes() http.Handler {
 		listing, err := s.files.List(q.Get("path"), q.Get("hidden") == "1")
 		fsOut(w, listing, err)
 	})))
+	mux.HandleFunc("GET /api/fs/search", a(s.filesOn(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		res, err := s.files.Search(r.Context(), q.Get("path"), q.Get("q"), q.Get("hidden") == "1")
+		fsOut(w, res, err)
+	})))
 	mux.HandleFunc("GET /api/fs/read", a(s.filesOn(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		offset, _ := strconv.ParseInt(q.Get("offset"), 10, 64)

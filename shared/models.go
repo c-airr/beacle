@@ -576,6 +576,18 @@ type FSEntry struct {
 	Version string `json:"version,omitempty"`
 }
 
+// FSSearchMatch is one matching line from a text file.
+type FSSearchMatch struct {
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
+	Preview string `json:"preview"`
+}
+
+type FSSearchResponse struct {
+	Matches []FSSearchMatch `json:"matches"`
+	Partial bool            `json:"partial"`
+}
+
 // FSReadResponse is one chunk of a file. Data is base64 because command
 // bodies travel as JSON.
 type FSReadResponse struct {

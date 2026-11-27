@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"beacle/shared"
@@ -209,5 +212,56 @@ func TestFileRoutesHonourTheOptOut(t *testing.T) {
 	var l shared.FSListing
 	if code != 200 || json.Unmarshal(body, &l) != nil || l.Path != "/" {
 		t.Fatalf("enabled explorer answered %d %s", code, body)
+	}
+}
+
+func TestFileSearchRouteFindsLiteralTextInSubfolders(t *testing.T) {
+	const query = "Ładuj(+) &"
+	m := newFiles(t, map[string]string{
+		"srv/src/main.cpp":       "// first line\r\nvoid ładuj(+) &\r\n",
+		"srv/.hidden/config.ini": query,
+		"srv/binary":             query + "\x00",
+		"srv/upload.beacle-part": query,
+		"srv/large.txt":          query + strings.Repeat("x", fsTextMax),
+		"other/outside.txt":      query,
+	})
+	s := &APIServer{cfg: &Config{Token: "t"}, files: m}
+	params := url.Values{"path": {"/srv"}, "q": {query}}
+	endpoint := "/api/fs/search?" + params.Encode()
+
+	code, body := s.Dispatch("GET", endpoint, nil)
+	var result shared.FSSearchResponse
+	if code != http.StatusOK || json.Unmarshal(body, &result) != nil {
+		t.Fatalf("search answered %d %s", code, body)
+	}
+	want := shared.FSSearchMatch{Path: "/srv/src/main.cpp", Line: 2, Preview: "void ładuj(+) &"}
+	if result.Partial || len(result.Matches) != 1 || result.Matches[0] != want {
+		t.Fatalf("search returned %+v, want only %+v", result, want)
+	}
+
+	code, body = s.Dispatch("GET", endpoint+"&hidden=1", nil)
+	if code != http.StatusOK || json.Unmarshal(body, &result) != nil || len(result.Matches) != 2 {
+		t.Fatalf("search with hidden files answered %d %s", code, body)
+	}
+	s.cfg.DisableFiles = true
+	code, body = s.Dispatch("GET", endpoint, nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("disabled search answered %d %s", code, body)
+	}
+}
+
+func TestFileSearchCapsResultsAndKeepsMatchInPreview(t *testing.T) {
+	line := strings.Repeat("ż", 200) + " hit " + strings.Repeat("x", 200)
+	m := newFiles(t, map[string]string{"srv/main.txt": strings.Repeat(line+"\n", fsSearchMaxMatches+5)})
+	result, err := m.Search(context.Background(), "/srv", "hit", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Partial || len(result.Matches) != fsSearchMaxMatches {
+		t.Fatalf("search returned %d matches, partial=%t", len(result.Matches), result.Partial)
+	}
+	first := result.Matches[0]
+	if first.Line != 1 || !strings.Contains(first.Preview, " hit ") || len(first.Preview) >= len(line) {
+		t.Fatalf("unexpected first match: %+v", first)
 	}
 }
