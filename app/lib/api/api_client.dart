@@ -188,6 +188,14 @@ class ApiClient {
 
   String _a(String vpsId, String rest) => '/api/vps/$vpsId/agent/$rest';
 
+  Future<ShellCommandStatus> startShellCommand(String vpsId, String id, String command) async =>
+      ShellCommandStatus.fromJson(await _req('POST', _a(vpsId, 'system/command/$id'),
+          body: {'command': command}, timeout: const Duration(seconds: 12)) as Map<String, dynamic>);
+
+  Future<ShellCommandStatus> shellCommandStatus(String vpsId, String id) async =>
+      ShellCommandStatus.fromJson(await _req('GET', _a(vpsId, 'system/command/$id'),
+          timeout: const Duration(seconds: 12)) as Map<String, dynamic>);
+
   Future<List<ProcessInfo>> processes(String vpsId) async =>
       ((await get(_a(vpsId, 'system/processes'))) as List? ?? [])
           .map((e) => ProcessInfo.fromJson(e))

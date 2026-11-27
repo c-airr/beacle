@@ -1,6 +1,15 @@
 part of 'strings.dart';
 
 const _zh = <String, String>{
+  'shellCommandTitle': '运行命令',
+  'shellCommandHelp': '在所选服务器上以代理账户（通常为 root）运行，不进行交互式询问。',
+  'shellCommandSelectAll': '选择所有在线服务器',
+  'shellCommandRunOn': '在 {n} 台服务器上运行',
+  'shellCommandRunning': '正在运行…',
+  'shellCommandWaiting': '正在等待代理响应…',
+  'shellCommandUnknown': '无法确认执行结果。请检查服务器后再运行该命令。',
+  'shellCommandUpdateAgent': '请更新此服务器上的代理以运行命令。',
+  'shellCommandTruncated': '输出已截断。',
   // shared
   'cancel': '取消',
   'close': '关闭',

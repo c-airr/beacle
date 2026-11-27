@@ -1,6 +1,15 @@
 part of 'strings.dart';
 
 const _en = <String, String>{
+  'shellCommandTitle': 'Run command',
+  'shellCommandHelp': 'Runs on the selected servers as the agent user (usually root), without interactive prompts.',
+  'shellCommandSelectAll': 'Select all online servers',
+  'shellCommandRunOn': 'Run on {n}',
+  'shellCommandRunning': 'Running…',
+  'shellCommandWaiting': 'Waiting for the agent to respond…',
+  'shellCommandUnknown': 'Could not confirm the result. Check the server before running the command again.',
+  'shellCommandUpdateAgent': 'Update the agent on this server to run commands.',
+  'shellCommandTruncated': 'Output truncated.',
   // shared
   'cancel': 'Cancel',
   'close': 'Close',

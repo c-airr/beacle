@@ -1,6 +1,15 @@
 part of 'strings.dart';
 
 const _pt = <String, String>{
+  'shellCommandTitle': 'Executar comando',
+  'shellCommandHelp': 'O comando é executado nos servidores selecionados como o usuário do agente (geralmente root), sem perguntas interativas.',
+  'shellCommandSelectAll': 'Selecionar todos os servidores online',
+  'shellCommandRunOn': 'Executar em {n}',
+  'shellCommandRunning': 'Em execução…',
+  'shellCommandWaiting': 'Aguardando a resposta do agente…',
+  'shellCommandUnknown': 'Não foi possível confirmar o resultado. Verifique o servidor antes de executar o comando novamente.',
+  'shellCommandUpdateAgent': 'Atualize o agente deste servidor para executar comandos.',
+  'shellCommandTruncated': 'Saída truncada.',
   // shared
   'cancel': 'Cancelar',
   'close': 'Fechar',

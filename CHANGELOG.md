@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Run a command on multiple servers** in Overview → Infrastructure.
+  Select the servers, enter a non-interactive shell command, and view the
+  output and exit code for each server. Requires an updated Linux agent.
+
 - **Search inside files** — in Files, type a phrase and press Enter or click
   the magnifying glass. The agent searches the current folder and its
   subfolders for text, and each result opens the matching line in the editor.

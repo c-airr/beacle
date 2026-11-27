@@ -470,7 +470,7 @@ func (h *AgentHub) Request(vpsID, method, path string, body []byte, timeout time
 	sess, ok := h.agents[vpsID]
 	if !ok {
 		h.mu.Unlock()
-		return nil, 0, fmt.Errorf("agent offline (no websocket)")
+		return nil, 0, errAgentOffline
 	}
 
 	requestID := commandID()
@@ -502,7 +502,7 @@ func (h *AgentHub) Request(vpsID, method, path string, body []byte, timeout time
 		h.mu.Lock()
 		delete(h.pending, requestID)
 		h.mu.Unlock()
-		return nil, 0, fmt.Errorf("agent offline (no websocket)")
+		return nil, 0, errAgentOffline
 	case sess.send <- frame:
 	default:
 		h.mu.Lock()

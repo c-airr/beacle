@@ -21,6 +21,8 @@ type APIServer struct {
 	upd   *Updater
 	files *FileManager
 	plugins *PluginHost
+
+	commands shellCommands
 	// kickSession drops the panel WebSocket so transport changes take effect.
 	kickSession func()
 }
@@ -86,6 +88,8 @@ func (s *APIServer) Routes() http.Handler {
 	mux.HandleFunc("POST /api/transport/tailscale", a(s.handleTransportTailscale))
 	mux.HandleFunc("GET /api/transport/status", a(s.handleTransportStatus))
 	mux.HandleFunc("GET /api/system/public-ips", a(s.handlePublicIPs))
+	mux.HandleFunc("POST /api/system/command/{id}", a(s.handleStartShellCommand))
+	mux.HandleFunc("GET /api/system/command/{id}", a(s.handleShellCommandStatus))
 
 	mux.HandleFunc("GET /api/system", a(func(w http.ResponseWriter, r *http.Request) {
 		m, err := s.col.Metrics()

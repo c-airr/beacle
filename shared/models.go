@@ -276,6 +276,15 @@ type DockerExecRequest struct {
 	Command string `json:"command"`
 }
 
+// ShellCommandStatus is kept on the agent while the panel reconnects.
+type ShellCommandStatus struct {
+	Running   bool   `json:"running"`
+	Output    string `json:"output,omitempty"`
+	ExitCode  *int   `json:"exit_code,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
 // DockerExecResult carries the combined stdout/stderr of the command.
 type DockerExecResult struct {
 	Output    string `json:"output"`

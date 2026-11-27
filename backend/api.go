@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -427,13 +428,23 @@ func (s *Server) handleAgentProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rest := r.PathValue("rest")
+	isShellCommand := strings.HasPrefix(rest, "system/command/")
 	path := "/api/" + rest
 	if r.URL.RawQuery != "" {
 		path += "?" + r.URL.RawQuery
 	}
 	var bodyBytes []byte
 	if r.Body != nil {
-		bodyBytes, _ = io.ReadAll(r.Body)
+		if isShellCommand {
+			var err error
+			bodyBytes, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
+			if err != nil {
+				writeErr(w, http.StatusBadRequest, "could not read command request")
+				return
+			}
+		} else {
+			bodyBytes, _ = io.ReadAll(r.Body)
+		}
 	}
 	// Long operations get a matching budget: image pulls and prunes take
 	// minutes, and answering 502 while the agent is still working would leave
@@ -450,11 +461,17 @@ func (s *Server) handleAgentProxy(w http.ResponseWriter, r *http.Request) {
 		timeout = 3 * time.Minute // recursive deletes of big trees
 	case strings.HasPrefix(rest, "fs/"):
 		timeout = time.Minute // 1 MiB chunks over a slow uplink
+	case isShellCommand:
+		timeout = 8 * time.Second // starting and reading status never wait for the command
 	}
 	isFS := strings.HasPrefix(rest, "fs/")
 	respBody, code, err := s.agentHub.Request(entry.VPS.ID, r.Method, path, bodyBytes, timeout)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, "agent unreachable: "+err.Error())
+		status := http.StatusBadGateway
+		if isShellCommand && r.Method == http.MethodPost && errors.Is(err, errAgentOffline) {
+			status = http.StatusServiceUnavailable
+		}
+		writeErr(w, status, "agent unreachable: "+err.Error())
 		return
 	}
 	// A reboot/poweroff issued through the panel marks the VPS before the
@@ -474,10 +491,14 @@ func (s *Server) handleAgentProxy(w http.ResponseWriter, r *http.Request) {
 	}
 	// File operations change nothing a snapshot shows; refreshing on every
 	// upload chunk would resend docker/systemd state a hundred times a file.
-	if !isFS && r.Method != http.MethodGet && r.Method != http.MethodHead && code >= 200 && code < 300 {
+	if !isFS && !isShellCommand && r.Method != http.MethodGet && r.Method != http.MethodHead && code >= 200 && code < 300 {
 		s.agentHub.RequestRefresh(entry.VPS.ID)
 	}
-	if r.Method != http.MethodGet && !(rest == "fs/upload" && !finalUpload(bodyBytes)) {
+	if isShellCommand {
+		if r.Method == http.MethodPost {
+			s.logAction(entry.VPS, "shell command requested", "", code >= 200 && code < 300)
+		}
+	} else if r.Method != http.MethodGet && !(rest == "fs/upload" && !finalUpload(bodyBytes)) {
 		ok := code >= 200 && code < 300
 		detail := string(truncate(respBody, 200))
 		if isFS && ok {

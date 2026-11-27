@@ -432,6 +432,19 @@ class DockerExecResult {
         truncated = _b(j['truncated']);
 }
 
+class ShellCommandStatus {
+  final bool running, truncated;
+  final String output, error;
+  final int? exitCode;
+
+  ShellCommandStatus.fromJson(Map<String, dynamic> j)
+      : running = _b(j['running']),
+        truncated = _b(j['truncated']),
+        output = _s(j['output']),
+        error = _s(j['error']),
+        exitCode = j['exit_code'] as int?;
+}
+
 /// Estimate of what a docker prune would reclaim, shown on the confirmation.
 class PrunePreview {
   final int danglingImages, unusedVolumes;

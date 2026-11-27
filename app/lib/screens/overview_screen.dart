@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/add_vps_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/plugin_blocks.dart';
+import '../widgets/shell_command_dialog.dart';
 import 'shell.dart';
 
 /// First screen — answers: "Is everything working?"
@@ -134,7 +135,20 @@ class OverviewScreen extends StatelessWidget {
         const SizedBox(height: 22),
         _SectionHeader(
           title: l.t('ovInfra'),
-          trailing: SmallButton(l.t('addVps'), icon: Icons.add, onPressed: () => showAddVpsDialog(context)),
+          trailing: Wrap(
+            spacing: 8,
+            children: [
+              if (state.vpsList.isNotEmpty)
+                SmallButton(l.t('shellCommandTitle'), icon: Icons.terminal, onPressed: () {
+                  showDialog<void>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) => const ShellCommandDialog(),
+                  );
+                }),
+              SmallButton(l.t('addVps'), icon: Icons.add, onPressed: () => showAddVpsDialog(context)),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         if (state.vpsList.isEmpty)
