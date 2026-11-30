@@ -737,8 +737,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"service": "beacle-backend",
-		// 2: panel API on loopback, agents on their own listeners.
-		"api_level":  2,
+		// 3 adds VPS registry recovery to level 2's loopback panel API.
+		"api_level":  3,
 		"pid":        os.Getpid(),
 		"data_dir":   dataDir,
 		"agents":     s.agentHub.ConnectedCount(),

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"net/netip"
 	"os"
@@ -18,8 +21,8 @@ import (
 
 // VPSEntry is the persisted record for one VPS (registry + secret token).
 type VPSEntry struct {
-	VPS        shared.VPS     `json:"vps"`
-	AgentToken string         `json:"agent_token"`
+	VPS        shared.VPS `json:"vps"`
+	AgentToken string     `json:"agent_token"`
 	// Restart marks a user-initiated reboot/poweroff in flight. While fresh,
 	// the offline watcher shows restarting/powered_off and fires no alerts.
 	Restart *RestartMarker `json:"restart,omitempty"`
@@ -80,11 +83,8 @@ func NewStore(dataDir string) (*Store, error) {
 		},
 		snapshots: map[string]*shared.VPSSnapshot{},
 	}
-	if b, err := os.ReadFile(s.path); err == nil {
-		_ = json.Unmarshal(b, &s.state)
-	}
-	if s.state.VPS == nil {
-		s.state.VPS = map[string]*VPSEntry{}
+	if err := s.loadState(); err != nil {
+		return nil, err
 	}
 	if s.state.Links == nil {
 		s.state.Links = map[string]*shared.VPSLink{}
@@ -149,15 +149,83 @@ func (s *Store) writeLocked() {
 		log.Printf("store: encode state: %v", err)
 		return
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		log.Printf("store: write %s: %v", tmp, err)
+	if err := replaceStateFile(s.path, b); err != nil {
+		log.Printf("store: save registry: %v", err)
+		s.touchLocked()
 		return
 	}
-	if err := os.Rename(tmp, s.path); err != nil {
-		log.Printf("store: replace %s: %v", s.path, err)
+	if err := replaceStateFile(s.path+".bak", b); err != nil {
+		log.Printf("store: save registry backup: %v", err)
+		s.touchLocked()
 	}
 	s.writePeersLocked()
+}
+
+func (s *Store) loadState() error {
+	backupPath := s.path + ".bak"
+	state, data, err := readStateFile(s.path)
+	if err == nil {
+		s.state = state
+		// Seed the recovery copy for installs that previously had none.
+		if backup, readErr := os.ReadFile(backupPath); readErr != nil || !bytes.Equal(backup, data) {
+			if saveErr := replaceStateFile(backupPath, data); saveErr != nil {
+				log.Printf("store: save registry backup: %v", saveErr)
+				s.touchLocked()
+			}
+		}
+		return nil
+	}
+	state, data, backupErr := readStateFile(backupPath)
+	if errors.Is(err, os.ErrNotExist) && errors.Is(backupErr, os.ErrNotExist) {
+		return nil // a new install
+	}
+	if backupErr != nil {
+		return fmt.Errorf("cannot load VPS registry or its backup: %w", errors.Join(err, backupErr))
+	}
+	s.state = state
+	log.Printf("store: recovered %d VPS entries from %s (%v)", len(state.VPS), backupPath, err)
+	if err := replaceStateFile(s.path, data); err != nil {
+		log.Printf("store: restore registry: %v", err)
+		s.touchLocked()
+	}
+	return nil
+}
+
+func readStateFile(path string) (persistedState, []byte, error) {
+	var state persistedState
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return state, nil, err
+	}
+	// Older Windows development builds seeded the file with a UTF-8 BOM.
+	if err := json.Unmarshal(bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF}), &state); err != nil {
+		return state, nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	if state.VPS == nil {
+		return state, nil, fmt.Errorf("%s: missing VPS registry", path)
+	}
+	for id, entry := range state.VPS {
+		if entry == nil || entry.VPS.ID != id || id == "" {
+			return state, nil, fmt.Errorf("%s: invalid VPS entry", path)
+		}
+	}
+	return state, data, nil
+}
+
+func replaceStateFile(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := f.Write(data)
+	if writeErr == nil {
+		writeErr = f.Sync()
+	}
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 func newID() string {

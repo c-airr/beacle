@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,13 +19,8 @@ void main(List<String> args) async {
     runToolWindow(tool!, argValue(args, '--vps'));
     return;
   }
+  // Leave the registry to the backend so it can recover a missing file.
   BeaclePaths.ensureDirs();
-  if (!File(BeaclePaths.stateFile).existsSync()) {
-    File(BeaclePaths.stateFile).writeAsStringSync(
-      '{"vps":{},"links":{},"alerts":[],"actions":[]}',
-    );
-  }
-
   await EmbeddedBackend.instance.ensureRunning();
   // The saved theme, before the first frame, so it never flashes dark.
   applyPalette(paletteFor(AppThemeModeWire.fromWire(UserSettings.load().raw['theme'] as String?)));

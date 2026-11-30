@@ -14,15 +14,18 @@ class _BackendProbe {
   final String dataDir;
   const _BackendProbe(this.pid, this.agents, this.dataDir, this.apiLevel);
 
+  bool canServePanel(String dir) =>
+      apiLevel >= _minBackendApiLevel && _servesDataDir(dir);
+
   /// Windows paths differ in case and separators between runs — compare loosely.
-  bool servesDataDir(String dir) {
+  bool _servesDataDir(String dir) {
     String norm(String p) => p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase();
     return dataDir.isNotEmpty && norm(dataDir) == norm(dir);
   }
 }
 
-/// /api/health api_level of a backend whose panel API is loopback-only.
-const int _minBackendApiLevel = 2;
+/// /api/health level of a loopback backend that can recover the VPS registry.
+const int _minBackendApiLevel = 3;
 
 /// Starts the bundled Go backend with the desktop app; shuts down on exit.
 class EmbeddedBackend {
@@ -54,11 +57,9 @@ class EmbeddedBackend {
     // WebSocket, so killing and replacing it would knock the whole fleet
     // offline for a full agent reconnect right as the panel opens. Adopt it.
     final running = await _probe();
-    // A backend from before the loopback split still has the whole panel API
-    // on every interface; adopting it would keep that open until a reboot.
-    if (running != null &&
-        running.servesDataDir(BeaclePaths.dataDir) &&
-        running.apiLevel >= _minBackendApiLevel) {
+    // Older backends may expose the panel API or silently ignore registry
+    // errors. Adopt only a backend with both fixes.
+    if (running != null && running.canServePanel(BeaclePaths.dataDir)) {
       _adopted = true;
       debugPrint(
         'beacle: adopting running backend pid ${running.pid} (${running.agents} agents connected)',
@@ -184,7 +185,7 @@ class EmbeddedBackend {
     await _requestShutdown();
     await Future.delayed(const Duration(milliseconds: 400));
 
-    if (await _healthy() && Platform.isWindows) {
+    if (Platform.isWindows && await _probe() != null) {
       debugPrint('beacle: stopping stale backend on :9930');
       try {
         await Process.run('taskkill', ['/IM', 'beacle-backend.exe', '/F'], runInShell: true);
@@ -227,7 +228,8 @@ class EmbeddedBackend {
     } catch (_) {}
   }
 
-  Future<bool> _healthy() async => (await _probe()) != null;
+  Future<bool> _healthy() async =>
+      (await _probe())?.canServePanel(BeaclePaths.dataDir) ?? false;
 
   /// Reads /api/health, which identifies the process behind the port.
   Future<_BackendProbe?> _probe() async {

@@ -47,9 +47,6 @@ Copy-Item "$root\backend\beacle-backend.exe" "$releaseDir\beacle-backend.exe" -F
 $dataDest = "$releaseDir\data"
 New-Item -ItemType Directory -Force -Path "$dataDest\bin" | Out-Null
 Copy-Item "$root\backend\data\bin\*" "$dataDest\bin\" -Force -ErrorAction SilentlyContinue
-if (-not (Test-Path "$dataDest\state.json")) {
-    '{"vps":{},"links":{},"alerts":[],"actions":[]}' | Set-Content "$dataDest\state.json" -Encoding UTF8
-}
 
 Write-Host '[5/5] agent release layout (upload to GitHub Releases):' -ForegroundColor Cyan
 Get-ChildItem $distAgent -Recurse -File | ForEach-Object { Write-Host "  $($_.FullName.Replace($root, '.'))" }

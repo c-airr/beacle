@@ -274,8 +274,10 @@ func TestWireGuardServersSurviveStateReset(t *testing.T) {
 	ack := registerThroughTunnel(t, srv, entry, "")
 	srv.store.Persist()
 
-	if err := os.Remove(filepath.Join(srv.dataDir, "state.json")); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"state.json", "state.json.bak"} {
+		if err := os.Remove(filepath.Join(srv.dataDir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	store, err := NewStore(srv.dataDir)
 	if err != nil {

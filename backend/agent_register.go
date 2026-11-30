@@ -94,12 +94,17 @@ func (s *Server) registerAgent(req shared.RegisterRequest, remoteIP, rawToken st
 	if pending == nil {
 		return nil, shared.RegisterResponse{}, fmt.Errorf("unknown agent token for this server")
 	}
-	entry := s.store.UpdateVPS(pending.VPS.ID, func(e *VPSEntry) {
+	// The agent saves the token from the acknowledgement. Flush our copy
+	// here instead of leaving it for the next periodic write.
+	entry := s.store.UpdateVPSNow(pending.VPS.ID, func(e *VPSEntry) {
 		if e.AgentToken == "" || reclaim {
 			e.AgentToken = newToken()
 		}
 		applyOnline(e)
 	})
+	if entry == nil {
+		return nil, shared.RegisterResponse{}, fmt.Errorf("no matching VPS — add this server in Beacle first")
+	}
 	s.logAction(entry.VPS, "vps_register", "Agent connected via WebSocket", true)
 	return entry, ackFor(entry), nil
 }
