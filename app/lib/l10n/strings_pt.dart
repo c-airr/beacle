@@ -1,6 +1,7 @@
 part of 'strings.dart';
 
 const _pt = <String, String>{
+  'shellCommandConfirm': 'Confirmar comando',
   'shellCommandHistory': 'Histórico de comandos',
   'shellCommandHistoryEmpty': 'Ainda não foi executado nenhum comando.',
   'shellCommandHistoryError': 'Não foi possível ler ou guardar o histórico de comandos.',

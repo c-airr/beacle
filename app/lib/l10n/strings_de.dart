@@ -1,6 +1,7 @@
 part of 'strings.dart';
 
 const _de = <String, String>{
+  'shellCommandConfirm': 'Befehl bestätigen',
   'shellCommandHistory': 'Befehlsverlauf',
   'shellCommandHistoryEmpty': 'Es wurden noch keine Befehle ausgeführt.',
   'shellCommandHistoryError': 'Der Befehlsverlauf konnte nicht gelesen oder gespeichert werden.',

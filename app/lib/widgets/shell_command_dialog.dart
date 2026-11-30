@@ -32,6 +32,7 @@ class _ShellCommandDialogState extends State<ShellCommandDialog> {
   bool _browsingHistory = false;
   bool _historyReadFailed = false;
   bool _historyWriteFailed = false;
+  bool _confirming = false;
   bool _closing = false;
   final _results = <String, ShellCommandStatus>{};
   final _errors = <String, String>{};
@@ -57,9 +58,46 @@ class _ShellCommandDialogState extends State<ShellCommandDialog> {
     super.dispose();
   }
 
-  void _run(AppState state, List<Vps> targets) {
-    if (_active != null || _historyReadFailed) return;
+  Future<void> _confirmAndRun(AppState state, List<Vps> targets) async {
+    if (_active != null || _confirming || _historyReadFailed) return;
     final command = _command.text;
+    if (targets.length > 1) {
+      _confirming = true;
+      final l = L.read(context);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l.t('shellCommandConfirm')),
+          scrollable: true,
+          content: SizedBox(
+            width: 550,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(command,
+                    style: const TextStyle(fontFamily: 'monospace')),
+                const SizedBox(height: 16),
+                for (final target in targets) Text('• ${target.name}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.t('cancel')),
+            ),
+            SmallButton(
+              l.f('shellCommandRunOn', {'n': targets.length}),
+              icon: Icons.play_arrow,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      );
+      _confirming = false;
+      if (!_listening || confirmed != true) return;
+    }
     final random = Random.secure();
     final id = List.generate(
             16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
@@ -357,7 +395,7 @@ class _ShellCommandDialogState extends State<ShellCommandDialog> {
               icon: Icons.play_arrow,
               onPressed: !valid || targets.isEmpty || _historyReadFailed
                   ? null
-                  : () => _run(state, targets),
+                  : () => _confirmAndRun(state, targets),
             ),
         ],
       ),

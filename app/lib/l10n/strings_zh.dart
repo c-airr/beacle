@@ -1,6 +1,7 @@
 part of 'strings.dart';
 
 const _zh = <String, String>{
+  'shellCommandConfirm': '确认运行命令',
   'shellCommandHistory': '命令历史',
   'shellCommandHistoryEmpty': '尚未运行任何命令。',
   'shellCommandHistoryError': '无法读取或保存命令历史。',

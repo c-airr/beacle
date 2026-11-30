@@ -93,11 +93,27 @@ void main() {
     await tester.pumpAndSettle();
     final dialog = find.byType(AlertDialog);
     Finder inside(Finder child) => find.descendant(of: dialog, matching: child);
+    Finder inConfirmation(String text) =>
+        find.descendant(of: dialog.last, matching: find.text(text));
     await tester.enterText(inside(find.byType(TextField)), 'printf hello');
     expect(state.commands.starts, isEmpty);
     await tester.tap(inside(find.text('Select all online servers')));
     await tester.pump();
     await tester.tap(inside(find.text('Run on 2')));
+    await tester.pumpAndSettle();
+    expect(state.commands.starts, isEmpty);
+    expect(find.text('Confirm command'), findsOneWidget);
+    expect(inConfirmation('printf hello'), findsOneWidget);
+    expect(inConfirmation('• web'), findsOneWidget);
+    expect(inConfirmation('• db'), findsOneWidget);
+    expect(inConfirmation('• backup'), findsNothing);
+    await tester.tap(inConfirmation('Cancel'));
+    await tester.pumpAndSettle();
+    expect(state.commands.starts, isEmpty);
+    expect(store.load(), isEmpty);
+    await tester.tap(inside(find.text('Run on 2')));
+    await tester.pumpAndSettle();
+    await tester.tap(inConfirmation('Run on 2'));
     await tester.pumpAndSettle();
     expect(state.commands.starts, {'a': 'printf hello', 'b': 'printf hello'});
     await tester.pump(const Duration(seconds: 2));
