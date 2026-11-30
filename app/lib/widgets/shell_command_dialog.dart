@@ -20,6 +20,9 @@ class ShellCommandDialog extends StatefulWidget {
 }
 
 class _ShellCommandDialogState extends State<ShellCommandDialog> {
+  // Allow time for the agent's hour-long limit and the final status request.
+  static const _resultTimeout = Duration(minutes: 61);
+
   final _command = TextEditingController();
   final _selected = <String>{};
   List<Vps> _targets = const [];
@@ -73,8 +76,10 @@ class _ShellCommandDialogState extends State<ShellCommandDialog> {
       }
 
       // Poll only the original ID. A lost reply must never submit the command again.
-      while (mounted && elapsed.elapsed < const Duration(minutes: 6)) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+      while (mounted && elapsed.elapsed < _resultTimeout) {
+        await Future<void>.delayed(elapsed.elapsed < const Duration(minutes: 1)
+            ? const Duration(seconds: 2)
+            : const Duration(seconds: 5));
         if (!mounted) return;
         try {
           final status = await api.shellCommandStatus(vpsId, id);

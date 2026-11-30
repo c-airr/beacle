@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,4 +64,29 @@ func TestShellCommandOutputLimit(t *testing.T) {
 		t.Fatalf("unexpected bounded output: code=%v bytes=%d truncated=%t error=%q",
 			result.ExitCode, len(result.Output), result.Truncated, result.Error)
 	}
+}
+
+func TestShellCommandIdleAndRuntimeLimits(t *testing.T) {
+	t.Run("output keeps a command alive even after truncation", func(t *testing.T) {
+		result := runShellCommandWithLimits(
+			"head -c 40000 /dev/zero; for i in 1 2 3 4 5 6 7 8; do printf progress; sleep 0.1; done",
+			500*time.Millisecond, 5*time.Second,
+		)
+		if result.ExitCode == nil || *result.ExitCode != 0 || !result.Truncated {
+			t.Fatalf("active command was interrupted: %q", result.Error)
+		}
+	})
+	t.Run("silence stops the command", func(t *testing.T) {
+		result := runShellCommandWithLimits("sleep 5", 100*time.Millisecond, 3*time.Second)
+		if result.Error != errShellCommandIdle.Error() {
+			t.Fatalf("silent command: %q", result.Error)
+		}
+	})
+	t.Run("continuous output cannot extend the hard limit", func(t *testing.T) {
+		result := runShellCommandWithLimits("while true; do printf progress; sleep 0.05; done",
+			time.Second, 300*time.Millisecond)
+		if !strings.Contains(result.Error, "runtime limit") {
+			t.Fatalf("active command exceeded the hard limit: %q", result.Error)
+		}
+	})
 }
