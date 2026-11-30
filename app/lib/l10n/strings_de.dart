@@ -1,6 +1,10 @@
 part of 'strings.dart';
 
 const _de = <String, String>{
+  'shellCommandHistory': 'Befehlsverlauf',
+  'shellCommandHistoryEmpty': 'Es wurden noch keine Befehle ausgeführt.',
+  'shellCommandHistoryError': 'Der Befehlsverlauf konnte nicht gelesen oder gespeichert werden.',
+  'shellCommandFailed': 'Der Befehl ist fehlgeschlagen.',
   'shellCommandTitle': 'Befehl ausführen',
   'shellCommandHelp': 'Wird auf den ausgewählten Servern als Agent-Benutzer (meist root) ohne interaktive Abfragen ausgeführt.',
   'shellCommandSelectAll': 'Alle Online-Server auswählen',

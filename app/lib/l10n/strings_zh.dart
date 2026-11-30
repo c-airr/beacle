@@ -1,6 +1,10 @@
 part of 'strings.dart';
 
 const _zh = <String, String>{
+  'shellCommandHistory': '命令历史',
+  'shellCommandHistoryEmpty': '尚未运行任何命令。',
+  'shellCommandHistoryError': '无法读取或保存命令历史。',
+  'shellCommandFailed': '命令执行失败。',
   'shellCommandTitle': '运行命令',
   'shellCommandHelp': '在所选服务器上以代理账户（通常为 root）运行，不进行交互式询问。',
   'shellCommandSelectAll': '选择所有在线服务器',

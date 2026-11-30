@@ -138,14 +138,13 @@ class OverviewScreen extends StatelessWidget {
           trailing: Wrap(
             spacing: 8,
             children: [
-              if (state.vpsList.isNotEmpty)
-                SmallButton(l.t('shellCommandTitle'), icon: Icons.terminal, onPressed: () {
-                  showDialog<void>(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (_) => const ShellCommandDialog(),
-                  );
-                }),
+              SmallButton(l.t('shellCommandTitle'), icon: Icons.terminal, onPressed: () {
+                showDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => const ShellCommandDialog(),
+                );
+              }),
               SmallButton(l.t('addVps'), icon: Icons.add, onPressed: () => showAddVpsDialog(context)),
             ],
           ),

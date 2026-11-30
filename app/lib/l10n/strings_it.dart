@@ -1,6 +1,10 @@
 part of 'strings.dart';
 
 const _it = <String, String>{
+  'shellCommandHistory': 'Cronologia dei comandi',
+  'shellCommandHistoryEmpty': 'Non è stato ancora eseguito alcun comando.',
+  'shellCommandHistoryError': 'Impossibile leggere o salvare la cronologia dei comandi.',
+  'shellCommandFailed': 'Il comando non è riuscito.',
   'shellCommandTitle': 'Esegui comando',
   'shellCommandHelp': 'Il comando viene eseguito sui server selezionati con l’utente dell’agente (in genere root), senza richieste interattive.',
   'shellCommandSelectAll': 'Seleziona tutti i server online',

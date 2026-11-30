@@ -1,6 +1,10 @@
 part of 'strings.dart';
 
 const _en = <String, String>{
+  'shellCommandHistory': 'Command history',
+  'shellCommandHistoryEmpty': 'No commands have been run yet.',
+  'shellCommandHistoryError': 'Could not read or save command history.',
+  'shellCommandFailed': 'Command failed.',
   'shellCommandTitle': 'Run command',
   'shellCommandHelp': 'Runs on the selected servers as the agent user (usually root), without interactive prompts.',
   'shellCommandSelectAll': 'Select all online servers',
