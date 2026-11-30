@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.8 — unreleased
+## 2.2.8 — 2026-11-30
 
 ### Added
 
@@ -13,6 +13,16 @@
   subfolders for text, and each result opens the matching line in the editor.
   Searches skip binary files and files larger than 2 MiB. Update the agent
   on the server to use this feature.
+
+- **Command history and confirmation** - revisit per-server results after closing
+  the command window; running a command on multiple servers requires confirmation.
+
+### Fixed
+
+- **VPS registry recovery** - recover the registry from its local backup if the
+  main file is missing or damaged; avoid silently replacing unreadable data.
+- **Long-running commands** - allow up to 60 minutes while output continues,
+  with a five-minute inactivity limit.
 
 ### Changed
 
