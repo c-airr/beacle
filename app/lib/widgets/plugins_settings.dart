@@ -549,8 +549,7 @@ Future<void> openPluginSetup(BuildContext context, String id, String name) => sh
       ),
     );
 
-/// The Marketplace tab: the plugins in the Beacle repository, as of this
-/// build of the app, a card each with an install, update or "installed" tag.
+/// Plugins bundled in the Marketplace catalog for this build of Beacle.
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key});
 
@@ -569,24 +568,33 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _load() async {
+    if (_error != null) {
+      setState(() {
+        _catalog = null;
+        _error = null;
+      });
+    }
     final ref = appCommit.isNotEmpty ? appCommit : appVersion;
     try {
-      final c = await context.read<AppState>().api.get('/api/plugins/catalog?ref=${Uri.encodeQueryComponent(ref)}'
-          '&version=${Uri.encodeQueryComponent(appVersion)}') as Map<String, dynamic>;
+      final result =
+          await context.read<AppState>().api.get(
+                '/api/plugins/catalog?ref=${Uri.encodeQueryComponent(ref)}'
+                '&version=${Uri.encodeQueryComponent(appVersion)}',
+              )
+              as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
-        _catalog = c;
+        _catalog = result;
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = context.l.f('plgCatalogError', {'error': '$e'}));
+      if (mounted) setState(() => _error = '$e');
     }
   }
 
   Future<void> _pick(String id) async {
     final ref = appCommit.isNotEmpty ? appCommit : appVersion;
     await installPlugin(context, {'catalog': id, 'ref': '${_catalog?['ref'] ?? ref}'});
-    // The installed / update tags come from the backend.
     if (mounted) await _load();
   }
 
@@ -594,57 +602,234 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Widget build(BuildContext context) {
     final l = context.l;
     final plugins = [
-      for (final p in (_catalog?['plugins'] as List? ?? const [])) (p as Map).cast<String, dynamic>(),
+      for (final entry in (_catalog?['plugins'] as List? ?? const [])) (entry as Map).cast<String, dynamic>(),
     ];
     return SmoothListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(l.t('plgMarketplaceIntro'), style: TextStyle(fontSize: 12, color: BeacleColors.textDim, height: 1.5)),
-        const SizedBox(height: 12),
-        if (_error != null) ...[
-          Text(_error!, style: TextStyle(fontSize: 12, color: BeacleColors.err)),
-          const SizedBox(height: 8),
-          Align(
-              alignment: Alignment.centerLeft,
-              child: SmallButton(l.t('refresh'), icon: Icons.refresh, onPressed: _load)),
-        ] else if (_catalog == null)
-          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(strokeWidth: 2))),
-        for (final p in plugins)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: PanelCard(
-              title: '${p['name']}  ${p['version']}',
-              trailing: _action(context, p),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1040),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l.t('plgMarketplaceIntro'),
+                  style: TextStyle(fontSize: 13, color: BeacleColors.textDim, height: 1.5),
+                ),
+                const SizedBox(height: 16),
+                if (_error case final error?)
+                  PanelCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _MarketplaceStatus(
+                          icon: Icons.error_outline,
+                          label: l.f('plgCatalogError', {'error': error}),
+                          color: BeacleColors.err,
+                        ),
+                        const SizedBox(height: 12),
+                        SmallButton(l.t('refresh'), icon: Icons.refresh, onPressed: _load),
+                      ],
+                    ),
+                  )
+                else if (_catalog == null)
+                  const PanelCard(
+                    child: Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                      ),
+                    ),
+                  )
+                else if (plugins.isEmpty)
+                  PanelCard(
+                    child: _MarketplaceStatus(
+                      icon: Icons.extension_outlined,
+                      label: l.t('plgCatalogEmpty'),
+                      color: BeacleColors.textDim,
+                    ),
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = 12.0;
+                      final columns = constraints.maxWidth >= 660 ? 2 : 1;
+                      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                      return Column(
+                        children: [
+                          for (var start = 0; start < plugins.length; start += columns) ...[
+                            if (start > 0) const SizedBox(height: gap),
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (
+                                    var column = 0;
+                                    column < columns && start + column < plugins.length;
+                                    column++
+                                  ) ...[
+                                    if (column > 0) const SizedBox(width: gap),
+                                    SizedBox(
+                                      width: width,
+                                      child: _MarketplacePluginCard(plugin: plugins[start + column], onPick: _pick),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarketplacePluginCard extends StatelessWidget {
+  final Map<String, dynamic> plugin;
+  final ValueChanged<String> onPick;
+
+  const _MarketplacePluginCard({required this.plugin, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final installed = plugin['installed_version'];
+    final compatible = plugin['compatible'] != false;
+    final tags = (plugin['tags'] as List? ?? const []).whereType<String>().toList();
+    final description = '${plugin['description'] ?? ''}';
+    final icon = switch (tags) {
+      _ when tags.contains('monitoring') => Icons.monitor_heart_outlined,
+      _ when tags.contains('hardware') => Icons.memory_outlined,
+      _ => Icons.extension_outlined,
+    };
+
+    return PanelCard(
+      expand: true,
+      footer: Column(
+        children: [
+          const SizedBox(height: 14),
+          Divider(height: 1, color: BeacleColors.border),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            alignment: Alignment.centerLeft,
+            constraints: const BoxConstraints(minHeight: 36),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Text('${p['description'] ?? ''}', style: const TextStyle(fontSize: 12.5, height: 1.4)),
-                  if ((p['tags'] as List?)?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 6),
-                    Text((p['tags'] as List).join(' · '), style: TextStyle(fontSize: 11, color: BeacleColors.textDim)),
-                  ],
+                  if (installed != null)
+                    _MarketplaceStatus(
+                      icon: Icons.check_circle_outline,
+                      label: l.f('plgInstalledTag', {'v': installed}),
+                      color: BeacleColors.ok,
+                    )
+                  else
+                    Text('v${plugin['version']}', style: TextStyle(fontSize: 12, color: BeacleColors.textDim)),
+                  if (!compatible)
+                    _MarketplaceStatus(
+                      icon: Icons.info_outline,
+                      label: l.f('plgNeedsBeacle', {'v': plugin['min_beacle']}),
+                      color: BeacleColors.warn,
+                    )
+                  else if (installed == null || plugin['update'] == true)
+                    SmallButton(
+                      installed == null ? l.t('plgInstall') : l.f('plgUpdateTo', {'v': plugin['version']}),
+                      icon: installed == null ? Icons.download_outlined : Icons.upgrade,
+                      onPressed: () => onPick('${plugin['id']}'),
+                    ),
                 ],
               ),
             ),
           ),
-      ],
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: BeacleColors.surfaceHi,
+                  borderRadius: BorderRadius.circular(BeacleRadius.control),
+                  border: Border.all(color: BeacleColors.border),
+                ),
+                child: Icon(icon, size: 19, color: BeacleColors.accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('${plugin['name']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              description,
+              style: TextStyle(
+                fontSize: 13,
+                color: Color.lerp(BeacleColors.textDim, BeacleColors.text, 0.3),
+                height: 1.5,
+              ),
+            ),
+          ],
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in tags)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: BeacleColors.border),
+                      borderRadius: BorderRadius.circular(BeacleRadius.control),
+                    ),
+                    child: Text(tag, style: TextStyle(fontSize: 11, color: BeacleColors.textDim)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
+}
 
-  Widget _action(BuildContext context, Map<String, dynamic> p) {
-    final l = context.l;
-    if (p['compatible'] == false) {
-      return Text(l.f('plgNeedsBeacle', {'v': p['min_beacle']}),
-          style: TextStyle(fontSize: 11, color: BeacleColors.warn));
-    }
-    final installed = p['installed_version'];
-    if (installed != null && p['update'] != true) {
-      return Text(l.f('plgInstalledTag', {'v': installed}), style: TextStyle(fontSize: 11, color: BeacleColors.ok));
-    }
-    return SmallButton(
-      installed != null ? l.f('plgUpdateTo', {'v': p['version']}) : l.t('plgInstall'),
-      icon: installed != null ? Icons.upgrade : Icons.download_outlined,
-      onPressed: () => _pick('${p['id']}'),
-    );
-  }
+class _MarketplaceStatus extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _MarketplaceStatus({required this.icon, required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 16, color: color),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(label, style: TextStyle(fontSize: 12, color: color)),
+      ),
+    ],
+  );
 }

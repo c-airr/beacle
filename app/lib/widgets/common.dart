@@ -15,6 +15,7 @@ class PanelCard extends StatelessWidget {
   final Widget child;
   final String? title;
   final Widget? trailing;
+  final Widget? footer;
   final EdgeInsets padding;
   /// When true, fills parent height (use inside equal-height stretched rows).
   final bool expand;
@@ -23,6 +24,7 @@ class PanelCard extends StatelessWidget {
     required this.child,
     this.title,
     this.trailing,
+    this.footer,
     this.padding = const EdgeInsets.all(18),
     this.expand = false,
   });
@@ -59,6 +61,10 @@ class PanelCard extends StatelessWidget {
             const SizedBox(height: 14),
           ],
           child,
+          if (footer != null) ...[
+            if (expand) const Spacer(),
+            footer!,
+          ],
         ],
       ),
     );
